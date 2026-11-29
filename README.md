@@ -114,6 +114,22 @@ make faultsim PATTERNS=1024
 make atpg PATTERNS=1024        # needs: pip install python-sat
 ```
 
+### Transition faults
+
+A transition fault is a signal that switches too slowly (slow-to-rise or slow-to-fall). It needs a pair of patterns: V1 sets the start value, V2 launches the change and makes it visible at an output, captured at full clock speed. With scan, V2 comes from one more shift (LOS, launch on shift) or from one functional clock (LOC, launch on capture). The primary inputs keep their V1 values, as on a real tester.
+
+`transition_sim.py`, 1,024 random pattern pairs:
+
+| Circuit | Stuck-at | LOS | LOC |
+|---|---|---|---|
+| 2×2 core (array + skew), 6,116 faults | 99.2% | 81.3% | 78.6% |
+| One PE alone | 99.4% | 33.0% | 27.1% |
+| One PE, inputs allowed to change in V2 (not realistic) | 99.4% | 99.1% | 99.2% |
+
+- Transition coverage is lower than stuck-at: each fault needs an extra condition (the right start value in V1), and V2 cannot be chosen freely.
+- LOS beats LOC, because a shifted V1 is closer to a free choice than the circuit's own response. LOS needs `scan_en` to switch at clock speed, which is why many designs still use LOC.
+- In a lone PE the multiplier is fed straight from the primary inputs, which cannot change between V1 and V2, so almost nothing in it can be launched. In the core most PE inputs come from flip-flops, and coverage recovers. Registering a block's inputs makes it far easier to test at speed.
+
 Simplifications: faults are on signals only (no separate faults on fanout branches), clock and reset are not in the fault list, and the numbers above come from Yosys 0.33; a different Yosys version builds a slightly different netlist.
 
 ## Design notes
@@ -154,7 +170,7 @@ yosys -s core.ys
 ## Roadmap
 
 1. **Design** (done): PE, array, skew, controller, memories, synthesis.
-2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done); next: transition faults and a JTAG TAP controller.
+2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done), transition-fault simulation with LOS and LOC (done); next: a JTAG TAP controller.
 3. **BIST:** March C- memory BIST for the SRAMs, LFSR/MISR logic BIST for the array.
 4. **FPGA demo:** run a small network, inject faults, show the BIST catching them.
 5. **Physical design:** OpenLane on SkyWater 130 nm, with the area and timing cost of DFT.

@@ -2,6 +2,8 @@
 #   make N=4 CHAINS=4            synthesize the core, insert scan -> build/core_scan.v
 #   make faultsim PATTERNS=1024  stuck-at fault simulation of one PE
 #   make atpg PATTERNS=1024      random patterns + SAT-based ATPG for the rest
+#   make transition-pe           transition faults (LOS and LOC) on one PE
+#   make transition-core N=2     transition faults on the whole core
 N      ?= 4
 CHAINS ?= 4
 TOP     = systolic_core
@@ -36,7 +38,16 @@ faultsim: $(BUILD)/pe.json fault_sim.py
 atpg: $(BUILD)/pe.json atpg.py fault_sim.py
 	python3 atpg.py $< pe $(PATTERNS) $(SEED)
 
+# transition faults (LOS and LOC) with random pattern pairs
+#   make transition-pe PATTERNS=1024          one PE
+#   make transition-core N=2 PATTERNS=1024    the whole core (array + skew)
+transition-pe: $(BUILD)/pe.json transition_sim.py fault_sim.py
+	python3 transition_sim.py $< pe $(PATTERNS) $(SEED)
+
+transition-core: $(BUILD)/core.json transition_sim.py fault_sim.py
+	python3 transition_sim.py $< $(TOP) $(PATTERNS) $(SEED)
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean faultsim atpg
+.PHONY: all clean faultsim atpg transition-pe transition-core
