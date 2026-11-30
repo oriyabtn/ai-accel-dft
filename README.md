@@ -62,6 +62,7 @@ Each block has its own cocotb testbench, checked against NumPy.
 | `tb/array_n/` | N×N array | identity matrix first (easy to debug), then random matrices with K = 1, N, 3N |
 | `tb/core/` | array + skew | the same, with the skew done in hardware |
 | `tb/top/` | full accelerator | identity, exact cycle count, random runs, and junk on the inputs after `done` must not change the result |
+| `tb/jtag/` | JTAG TAP controller | 3,000 random TMS bits checked against a Python model of the standard's state table; five TMS=1 cycles reset from all 16 states; IDCODE read after reset with no reset pin; BYPASS delays TDI by exactly one cycle; TDO driven only while shifting |
 | `tb/scan/` | core after scan insertion (gate level) | still multiplies correctly with `scan_en = 0`; chain integrity (random bits in, same bits out); load, capture one cycle, unload |
 
 The testbenches were also checked against planted bugs (an 8-bit product, an always-on enable, control not delayed for the SRAM) to make sure each one fails when it should.
@@ -150,6 +151,7 @@ rtl/
   sram.sv             memory with synchronous read
   controller.sv       FSM, cycle counter, control alignment
   accel_top.sv        controller + memories + core
+  jtag_tap.sv         IEEE 1149.1 TAP controller: 16-state FSM, IR, IDCODE, BYPASS
 tb/                   cocotb testbenches, one folder per block
 synth/core.ys         Yosys synthesis script
 dft/                  scan insertion flow (synthesis, insert_scan.py, netlist)
@@ -170,7 +172,7 @@ yosys -s core.ys
 ## Roadmap
 
 1. **Design** (done): PE, array, skew, controller, memories, synthesis.
-2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done), transition-fault simulation with LOS and LOC (done); next: a JTAG TAP controller.
+2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done), transition-fault simulation with LOS and LOC, JTAG TAP controller with IDCODE and BYPASS (done); next: connect scan and BIST to JTAG instructions.
 3. **BIST:** March C- memory BIST for the SRAMs, LFSR/MISR logic BIST for the array.
 4. **FPGA demo:** run a small network, inject faults, show the BIST catching them.
 5. **Physical design:** OpenLane on SkyWater 130 nm, with the area and timing cost of DFT.
