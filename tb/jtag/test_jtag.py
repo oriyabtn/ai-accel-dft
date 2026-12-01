@@ -36,6 +36,7 @@ async def start(dut, use_trst=True):
     cocotb.start_soon(Clock(dut.tck, 10, unit="ns").start())
     dut.tms.value = 1
     dut.tdi.value = 0
+    dut.scan_tdo.value = 0
     dut.trst_n.value = 0 if use_trst else 1
     await Timer(12, unit="ns")
     dut.trst_n.value = 1

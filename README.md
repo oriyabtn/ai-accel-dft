@@ -63,6 +63,7 @@ Each block has its own cocotb testbench, checked against NumPy.
 | `tb/core/` | array + skew | the same, with the skew done in hardware |
 | `tb/top/` | full accelerator | identity, exact cycle count, random runs, and junk on the inputs after `done` must not change the result |
 | `tb/jtag/` | JTAG TAP controller | 3,000 random TMS bits checked against a Python model of the standard's state table; five TMS=1 cycles reset from all 16 states; IDCODE read after reset with no reset pin; BYPASS delays TDI by exactly one cycle; TDO driven only while shifting |
+| `tb/jtag_scan/` | scanned core under JTAG control | normal mode still multiplies; IDCODE; chain integrity through TDI/TDO; full load / capture / unload through two DR scans; flops hold outside Shift-DR and Capture-DR |
 | `tb/scan/` | core after scan insertion (gate level) | still multiplies correctly with `scan_en = 0`; chain integrity (random bits in, same bits out); load, capture one cycle, unload |
 
 The testbenches were also checked against planted bugs (an 8-bit product, an always-on enable, control not delayed for the SRAM) to make sure each one fails when it should.
@@ -133,6 +134,18 @@ A transition fault is a signal that switches too slowly (slow-to-rise or slow-to
 
 Simplifications: faults are on signals only (no separate faults on fanout branches), clock and reset are not in the fault list, and the numbers above come from Yosys 0.33; a different Yosys version builds a slightly different netlist.
 
+## Scan through JTAG
+
+`rtl/dft_top.sv` puts the scanned core (one chain) behind the TAP. A `test_mode` pin switches the core's clock to TCK. With the `SCAN` instruction (`0010`) loaded, the chain sits between TDI and TDO:
+
+| TAP state | Core |
+|---|---|
+| Shift-DR | `scan_en = 1`: the chain shifts one bit per TCK |
+| Capture-DR | `en = 1` for one TCK: one normal cycle, the flops capture |
+| any other | `scan_en = 0`, `en = 0`: every flop holds |
+
+Because the flip-flops already have an enable, nothing has to stop the clock. A scan test (load, capture, unload) becomes two ordinary DR scans: the first loads the flops, and the second begins with Capture-DR and unloads the result while it shifts.
+
 ## Design notes
 
 - **`clear` is shared by all PEs**, but PEs start at different cycles. This works because a PE loads `acc = a × b` on `clear`, and the controller always ends a run with zeros, so the internal wires hold zeros when the next run starts. The condition is guaranteed by the controller, not left to the user.
@@ -151,7 +164,8 @@ rtl/
   sram.sv             memory with synchronous read
   controller.sv       FSM, cycle counter, control alignment
   accel_top.sv        controller + memories + core
-  jtag_tap.sv         IEEE 1149.1 TAP controller: 16-state FSM, IR, IDCODE, BYPASS
+  jtag_tap.sv         IEEE 1149.1 TAP controller: 16-state FSM, IR, IDCODE, SCAN, BYPASS
+  dft_top.sv          scanned core + TAP: scan testing through the four JTAG pins
 tb/                   cocotb testbenches, one folder per block
 synth/core.ys         Yosys synthesis script
 dft/                  scan insertion flow (synthesis, insert_scan.py, netlist)
@@ -172,7 +186,7 @@ yosys -s core.ys
 ## Roadmap
 
 1. **Design** (done): PE, array, skew, controller, memories, synthesis.
-2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done), transition-fault simulation with LOS and LOC, JTAG TAP controller with IDCODE and BYPASS (done); next: connect scan and BIST to JTAG instructions.
+2. **Structural DFT** (in progress): scan insertion, fault simulation and ATPG for stuck-at faults (done), transition-fault simulation with LOS and LOC, JTAG TAP controller with IDCODE, BYPASS and a SCAN instruction that drives the scan chain (done); next: memory and logic BIST, started through JTAG.
 3. **BIST:** March C- memory BIST for the SRAMs, LFSR/MISR logic BIST for the array.
 4. **FPGA demo:** run a small network, inject faults, show the BIST catching them.
 5. **Physical design:** OpenLane on SkyWater 130 nm, with the area and timing cost of DFT.

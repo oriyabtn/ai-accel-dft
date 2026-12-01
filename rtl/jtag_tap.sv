@@ -6,6 +6,7 @@
 // update change on the falling edge, as the standard requires.
 //
 // Instructions (4 bits):  IDCODE = 0001  (selected after reset)
+//                         SCAN   = 0010  (the chip's scan chain sits between tdi and tdo)
 //                         BYPASS = 1111  (also used for any unknown code)
 module jtag_tap #(
   parameter logic [31:0] IDCODE_VALUE = 32'h1ACC_E001  // bit 0 must be 1
@@ -17,7 +18,10 @@ module jtag_tap #(
   output logic       tdo,
   output logic       tdo_en,     // 1 while shifting; tdo is undriven otherwise
   output logic [3:0] state,      // current TAP state, for tests and debug
-  output logic [3:0] ir          // current instruction
+  output logic [3:0] ir,         // current instruction
+  // a user data register outside the TAP (here: the scan chain)
+  output logic       sel_scan,   // the SCAN instruction is loaded
+  input  logic       scan_tdo    // last bit of that register
 );
 
   // state codes: the encoding suggested in the standard
@@ -28,7 +32,7 @@ module jtag_tap #(
     SEL_IR = 4'h4, CAP_IR = 4'hE, SH_IR = 4'hA, EX1_IR = 4'h9,
     PA_IR  = 4'hB, EX2_IR = 4'h8, UPD_IR = 4'hD;
 
-  localparam logic [3:0] I_IDCODE = 4'b0001, I_BYPASS = 4'b1111;
+  localparam logic [3:0] I_IDCODE = 4'b0001, I_SCAN = 4'b0010, I_BYPASS = 4'b1111;
 
   // ---------------------------------------------------------------- state machine
   logic [3:0] next;
@@ -77,6 +81,7 @@ module jtag_tap #(
   logic [31:0] idcode_sr;
   logic        sel_idcode;
   assign sel_idcode = (ir == I_IDCODE);
+  assign sel_scan   = (ir == I_SCAN);
 
   always_ff @(posedge tck) begin
     if (state == CAP_DR) begin
@@ -96,7 +101,8 @@ module jtag_tap #(
     end else begin
       tdo_en <= (state == SH_IR) || (state == SH_DR);
       if (state == SH_IR)      tdo <= ir_sr[0];
-      else if (state == SH_DR) tdo <= sel_idcode ? idcode_sr[0] : bypass_sr;
+      else if (state == SH_DR) tdo <= sel_idcode ? idcode_sr[0] :
+                                      sel_scan   ? scan_tdo     : bypass_sr;
       else                     tdo <= 1'b0;
     end
   end

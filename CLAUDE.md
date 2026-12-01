@@ -58,6 +58,7 @@ Stage 1, design: **done**. Stage 2, structural DFT: **in progress**.
 | SAT-based ATPG for faults random patterns miss (PE: 1 untestable, test coverage 100%) | `dft/atpg.py` |
 | Transition fault simulation, LOS and LOC (2x2 core: 81% / 79%) | `dft/transition_sim.py` |
 | JTAG TAP controller: 16-state FSM, IR, IDCODE, BYPASS | `rtl/jtag_tap.sv`, `tb/jtag/` |
+| SCAN instruction: scan testing of the core through the JTAG pins | `rtl/dft_top.sv`, `tb/jtag_scan/` |
 
 The README has the full results and is kept up to date with each step.
 
@@ -75,16 +76,13 @@ JTAG pins, TAP states, IR vs DR, five TMS=1 reset, shifting on the exit edge.
 
 1-3: stuck-at tests on small AND/OR circuits, minimal test set, an untestable fault.
 4: transition-fault test pairs. 5: tracing the TAP state machine.
+6: TMS/TDI sequence to load an instruction; reading an IDCODE LSB first;
+why IDCODE bit 0 is 1 (tells a chip with an ID from one in BYPASS on a board).
 
 ## Next steps
 
-1. **JTAG exercise 6** (was given, not answered yet): TMS sequence to load BYPASS
-   (1111) into the IR from Run-Test/Idle; first 8 TDO bits of an IDCODE ending in
-   ...00000001 (answer 1,0,0,0,0,0,0,0); two chips in a JTAG chain, A in BYPASS and
-   B in IDCODE: 33 bits, B's bits come out first.
-2. Add custom JTAG instructions: one that puts the scan chains between TDI and TDO,
-   later one that starts BIST and reads its result.
-3. Stage 3, BIST: March C- memory BIST for the SRAMs, LFSR/MISR logic BIST for the array.
+1. Ask him about the SCAN-through-JTAG step (questions in the last chat message).
+2. Stage 3, BIST, started and read through new JTAG instructions: March C- memory BIST for the SRAMs, LFSR/MISR logic BIST for the array.
 4. Stage 4, FPGA demo; stage 5, OpenLane on SkyWater 130 nm and the cost of DFT.
 
 ## Repository conventions
